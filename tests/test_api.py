@@ -283,3 +283,17 @@ async def test_safety_country_double_gate(tmp_path, monkeypatch):
     finally:
         await client.aclose()
         transport.close()
+
+
+@pytest.mark.anyio
+async def test_assets_are_versioned_and_revalidated(tmp_path, monkeypatch):
+    main, client, fake, transport = await _setup(tmp_path, monkeypatch, writes=False)
+    try:
+        html = (await client.get("/")).text
+        assert f'/static/app.js?v={main.ASSET_VERSION}"' in html
+        assert f'/static/style.css?v={main.ASSET_VERSION}"' in html
+        r = await client.get(f"/static/app.js?v={main.ASSET_VERSION}")
+        assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
+    finally:
+        await client.aclose()
+        transport.close()

@@ -7,6 +7,8 @@ or refreshed, and written only when a save is confirmed.
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import re
 import base64
 import ipaddress
 import logging
@@ -19,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field as PField
 
@@ -450,9 +452,26 @@ async def unreachable_handler(_: Request, exc: InverterUnreachable) -> JSONRespo
 # Page
 # ---------------------------------------------------------------------------
 
-app.mount("/static", StaticFiles(directory=STATIC), name="static")
+class _RevalidatedStatic(StaticFiles):
+    """Static files the browser must revalidate (ETag) on every load, so a redeploy is seen at once."""
+
+    async def get_response(self, path, scope):  # noqa: ANN001
+        resp = await super().get_response(path, scope)
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+
+app.mount("/static", _RevalidatedStatic(directory=STATIC), name="static")
+
+# Version tag of the static files, added to their URLs in index.html: a new build gets new URLs,
+# so no browser can keep using an old app.js or style.css with a new page.
+ASSET_VERSION = hashlib.sha256(
+    b"".join(f.read_bytes() for f in sorted(STATIC.iterdir()) if f.is_file())
+).hexdigest()[:12]
 
 
 @app.get("/")
-async def index() -> FileResponse:
-    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-store"})
+async def index() -> HTMLResponse:
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    html = re.sub(r'(/static/[\w.-]+\.(?:js|css))"', rf'\1?v={ASSET_VERSION}"', html)
+    return HTMLResponse(html, headers={"Cache-Control": "no-store"})
