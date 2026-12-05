@@ -155,6 +155,7 @@ function render() {
   }
   if (d.eco) Schedule.load(d.eco);
   if (d.safety) renderSafety(d.safety);
+  renderSafetyCountry();
 
   const times = Object.values(d.read_at || {});
   if (times.length) {
@@ -174,6 +175,42 @@ function renderSafety(safety) {
     `<button type="button" class="tab ${g.key === safetyTab ? "on" : ""}" data-tab="${g.key}">${esc(g.title)}</button>`).join("");
   const group = groups.find((g) => g.key === safetyTab) || groups[0];
   $("#safety-body").innerHTML = group.fields.map(safetyRow).join("");
+}
+
+const COUNTRY_PHRASE = "CHANGE SAFETY COUNTRY";
+let countries = null;
+
+async function renderSafetyCountry() {
+  const el = $("#safety-country");
+  const f = (view.device || []).find((x) => x.key === "safety_country");
+  if (!f || !view.safety) { el.innerHTML = ""; return; }
+  let control = `<span class="val">${esc(f.value)}</span><span class="raw">code ${esc(f.raw)}</span>`;
+  if (safetyUnlocked) {
+    if (!countries) {
+      try { countries = (await api("/api/safety-countries")).countries; } catch (e) { banner(e.message); return; }
+    }
+    const opts = countries.map(([c, n]) => `<option value="${c}" ${c === f.raw ? "selected" : ""}>${esc(n)} (${c})</option>`).join("");
+    control = `<span class="inline"><select id="ctl-safety-country" aria-label="Safety country">${opts}</select>
+      <button type="button" class="danger small-btn" data-kind="safety-country">Change…</button></span>
+      <span class="raw">current: ${esc(f.value)} (code ${esc(f.raw)})</span>`;
+  }
+  el.innerHTML = `<div class="srow${safetyUnlocked ? " editable" : " protected"}">
+      <div class="slabel"><span>Safety country</span>${helpBtn(f.help)}<div class="raw">${esc(f.note)}</div></div>
+      <div class="sval">${control}</div></div>`;
+}
+
+function askCountry(code, name) {
+  const dlg = $("#country-dlg"), input = $("#country-input"), go = $("#country-go");
+  $("#country-new").textContent = `${name} (code ${code})`;
+  input.value = ""; go.disabled = true;
+  input.oninput = () => { go.disabled = input.value.trim().toUpperCase() !== COUNTRY_PHRASE; };
+  dlg.returnValue = "";
+  dlg.showModal();
+  dlg.addEventListener("close", () => {
+    if (dlg.returnValue === "go" && input.value.trim().toUpperCase() === COUNTRY_PHRASE) {
+      save("safety_country", { value: code, unlock: UNLOCK_PHRASE, confirm: COUNTRY_PHRASE }, null);
+    }
+  }, { once: true });
 }
 
 function safetyRow(f) {
@@ -301,6 +338,9 @@ document.addEventListener("click", (ev) => {
     const v = $(`#ctl-${t.dataset.safety.replace(":", "_")}`).value;
     if (v === "") { banner("Enter a value first."); return; }
     doSafetySave(t.dataset.safety, Number(v), t);
+  } else if (t.dataset.kind === "safety-country") {
+    const sel = $("#ctl-safety-country");
+    askCountry(Number(sel.value), sel.options[sel.selectedIndex].text);
   } else if (t.dataset.kind === "safety-switch-btn") {
     const v = $(`#ctl-${t.dataset.safety.replace(":", "_")}`).checked;
     doSafetySave(t.dataset.safety, v, t);
@@ -309,7 +349,7 @@ document.addEventListener("click", (ev) => {
 
 // Unlock gate for the protection parameters
 $("#safety-unlock").addEventListener("change", (e) => {
-  if (!e.target.checked) { safetyUnlocked = false; renderSafety(safetyData); updateSafetyBadge(); return; }
+  if (!e.target.checked) { safetyUnlocked = false; renderSafety(safetyData); renderSafetyCountry(); updateSafetyBadge(); return; }
   e.target.checked = false; // only the modal can turn it on
   const dlg = $("#unlock-dlg");
   const input = $("#unlock-input");
@@ -326,6 +366,7 @@ $("#safety-unlock").addEventListener("change", (e) => {
       banner("Protection-parameter editing is unlocked for this session. Change these values only if you are qualified to.", false);
     }
     renderSafety(safetyData);
+    renderSafetyCountry();
     updateSafetyBadge();
   }, { once: true });
 });

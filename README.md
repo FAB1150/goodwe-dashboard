@@ -32,7 +32,8 @@ times, connection, curves, ride-through, PQ) are shown read-only by default, gro
 Editing can be unlocked with a header switch that requires reading a warning and typing
 `I UNDERSTAND`; it stays unlocked only for the current browser session. This is intended for a
 qualified installer — changing these values can make the system non-compliant and is the
-installer's responsibility. Trip times and curve time-constants stay read-only even when
+installer's responsibility. The **safety country** can be changed the same way, with a second dialog that requires typing
+`CHANGE SAFETY COUNTRY`; the portal sends only the country code (see docs/PROTOCOL.md). Trip times and curve time-constants stay read-only even when
 unlocked (their write path is firmware-dependent); set those from SolarGo.
 
 Every setting has a **?** button with an explanation (hover with the mouse, tap on a phone),

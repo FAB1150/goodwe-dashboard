@@ -68,6 +68,7 @@
     </div>
     <p class="muted small">Read only when you press the button. Editing is for a qualified installer only.</p>
     <button id="read-protection" class="secondary">Read protection parameters</button>
+    <div id="safety-country" class="rows"></div>
     <div id="safety-tabs" class="tabs hidden"></div>
     <div id="safety-body" class="cols2"></div>
   </section>
@@ -89,6 +90,28 @@
 </main>
 
 <div id="tip" class="tip hidden" role="tooltip"></div>
+
+<dialog id="country-dlg">
+  <form method="dialog">
+    <h3>Change the safety country</h3>
+    <p class="warn danger-note"><b>Stop and read this.</b> The safety country selects the grid code the inverter
+      obeys. Changing it replaces <b>every</b> grid protection threshold, trip time and grid-support curve with
+      the defaults of the new country. Running an inverter on the wrong safety country is <b>illegal</b>: the
+      connection is approved by the grid operator for a specific grid code (in Italy CEI 0-21), and a wrong
+      setting can disable protections that keep line workers safe during outages, or make the inverter trip,
+      or void the connection agreement and the warranty. Only a qualified installer, who takes responsibility
+      for the result, should do this.</p>
+    <p class="warn">Note: on this firmware SolarGo also writes extra country-specific parameters that the portal
+      does not send. After the change, check every protection value, or redo the change from SolarGo.</p>
+    <p>New country: <b id="country-new"></b></p>
+    <p>Type <b>CHANGE SAFETY COUNTRY</b> to continue:</p>
+    <input id="country-input" type="text" autocomplete="off" aria-label="Type CHANGE SAFETY COUNTRY" placeholder="CHANGE SAFETY COUNTRY">
+    <div class="row end">
+      <button value="cancel" class="secondary">Cancel</button>
+      <button id="country-go" value="go" class="danger" disabled>Continue</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="unlock-dlg">
   <form method="dialog">

@@ -146,6 +146,14 @@ Writes (only when the user has unlocked editing) use Modbus write-single, exactl
 `setCustomSaftyParam`: `F7 06 <reg> <value>` with `value = displayed × gain` as a two's-complement
 16-bit register. **DRED** is the same kind of write: `F7 06 B7BC <1|0>`.
 
+**Safety country** (behind the same unlock plus a second typed confirmation): command
+`C07F 0301 01 <code>`, as SolarGo's `setInventerSaftyCountry`. On ARM ≥ 11 SolarGo then also sends a
+"standard index" (`B07F 023A 11 03 …`) and a list of country-specific parameters from its own country
+table; the portal does **not** send those, so the inverter loads the country's built-in defaults and
+the protection values should be checked afterwards. The country list (codes 0–255) is in
+`app/safety_countries.py`. The current country is read from byte 63 of the `0x0182` reply, as SolarGo
+does; on some firmware that byte does not hold it.
+
 Kept read-only even when unlocked, because SolarGo writes them through a different / non-linear
 path that is firmware-dependent:
 

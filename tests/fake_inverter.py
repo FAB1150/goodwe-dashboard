@@ -24,7 +24,7 @@ def _sample_data(name: str) -> bytes:
 
 class FakeInverter(asyncio.DatagramProtocol):
     def __init__(self, mute_for: int = 0) -> None:
-        self.device_info = _sample_data("GW5048-EM_device_info.hex")
+        self.device_info = bytearray(_sample_data("GW5048-EM_device_info.hex"))
         self.settings = bytearray(_sample_data("GW5048D-ES_settings_data.hex"))
         self.registers: dict[int, int] = {}
         # eco groups: group 1 charges 01:00-05:00 at 50 % every day, enabled
@@ -79,7 +79,7 @@ class FakeInverter(asyncio.DatagramProtocol):
         src, ctrl, func, data = frame[2], req.ctrl, req.func, req.data
         ack = bytes([p.NAK if self.reject_ack else p.ACK])
         if (ctrl, func) == (0x01, 0x02):
-            return self._reply(src, ctrl, func, self.device_info)
+            return self._reply(src, ctrl, func, bytes(self.device_info))
         if (ctrl, func) == (0x01, 0x09):
             return self._reply(src, ctrl, func, bytes(self.settings))
         if (ctrl, func) == (0x01, 0x1A):
@@ -97,7 +97,9 @@ class FakeInverter(asyncio.DatagramProtocol):
             return self._reply(src, ctrl, func, ack)
         if ctrl == 0x03:
             if not self.reject_ack:
-                if func == 0x59:
+                if func == 0x01:
+                    self.device_info[63] = data[0]
+                elif func == 0x59:
                     self.settings[66:68] = bytes([0, data[0]])
                 elif func == 0x3B:
                     self.settings[56:58] = bytes([0, data[1]])

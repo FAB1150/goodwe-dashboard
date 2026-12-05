@@ -171,6 +171,12 @@ async def get_config() -> dict:
     return {**cfg, "writes_enabled": WRITES_ENABLED}
 
 
+@app.get("/api/safety-countries")
+async def safety_countries() -> dict:
+    from .safety_countries import SAFETY_COUNTRIES
+    return {"countries": [[k, v] for k, v in SAFETY_COUNTRIES.items()]}
+
+
 @app.post("/api/config")
 async def set_config(cfg: ConfigIn) -> dict:
     host = cfg.host.strip()
@@ -215,6 +221,7 @@ class PlanIn(BaseModel):
     group: dict | None = None
     groups: list[dict] | None = None
     unlock: str | None = None  # must equal safety.UNLOCK_PHRASE to build a safety write
+    confirm: str | None = None  # safety country only: must equal safety.COUNTRY_PHRASE
 
 
 def _group_from(g: dict) -> es.EcoGroup:
@@ -264,6 +271,11 @@ def _build_plan(req: PlanIn) -> es.WritePlan:
         if st == "dred":
             dred = int.from_bytes(state.raw["dred"], "big") if len(state.raw.get("dred", b"")) == 2 else None
             return es.plan_dred(dred, bool(req.value))
+        if st == "safety_country":
+            if (req.unlock or "") != safety.UNLOCK_PHRASE or (req.confirm or "") != safety.COUNTRY_PHRASE:
+                raise HTTPException(403, "Changing the safety country needs the safety unlock and its own confirmation.")
+            cur = es.parse_device_info(state.raw["device_info"]).safety_country_code if "device_info" in state.raw else None
+            return safety.plan_safety_country(cur, int(req.value))
         if st.startswith("safety:"):
             if (req.unlock or "") != safety.UNLOCK_PHRASE:
                 raise HTTPException(403, "Safety editing is locked. Unlock it before changing a protection parameter.")
@@ -291,6 +303,8 @@ async def prepare(req: PlanIn) -> dict:
         block = next((f"safety_{k}" for k, start, count in safety_cat.BLOCKS if start <= reg < start + count), None)
         if block not in state.raw:
             raise HTTPException(400, "Read the protection parameters first.")
+    elif req.setting == "safety_country":
+        await _ensure_fresh(["device_info"])
     elif req.setting == "dred":
         if "dred" not in state.raw:
             raise HTTPException(400, "Read from the inverter first.")
@@ -393,6 +407,11 @@ def _extract(setting: str, view: dict) -> Any:
         if g and setting.endswith("_switch"):
             return "enabled" if g["enabled"] else "disabled"
         return g
+    if setting == "safety_country":
+        if "device_info" not in state.raw:
+            return None
+        info = es.parse_device_info(state.raw["device_info"])
+        return f"{info.safety_country} (code {info.safety_country_code})"
     if setting.startswith("safety:"):
         reg = int(setting.split(":", 1)[1], 16)
         blocks = {k: v for k, v in state.raw.items() if k.startswith("safety_")}
