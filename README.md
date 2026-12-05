@@ -10,8 +10,8 @@ A self-hosted web page to read and change the settings of a **GoodWe ES/EM** hyb
 - After every write it **reads the value back** and reports whether the inverter accepted it;
   every change goes into a **change log** (when, what, before, requested, read back, outcome).
 - **Dry run** shows the exact frames that would be sent, without sending them.
-- **Grid interface protection parameters** (e.g. Italian CEI 0-21) are read-only: the portal
-  contains no commands to write them.
+- **Grid interface protection parameters** (e.g. Italian CEI 0-21) and the safety country are
+  read-only unless editing is explicitly unlocked (see below).
 
 > Unofficial project, not affiliated with GoodWe. Changing inverter settings is at your own
 > risk; start in read-only mode and compare the values with SolarGo.

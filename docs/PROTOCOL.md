@@ -46,7 +46,7 @@ response holds a single `06` byte (ACK); `15` means rejected.
 | Settings | `AA55 C07F 0109 00` | reply `0189`, table below (`DataCollectUtil.getSettingData1`) |
 | Eco groups | `AA55 B07F 011A 03 0701 10` | 16 registers, 4 groups of 8 bytes (`READ_BATTERY_MODE_LIST`) |
 | Off-grid DoD | `AA55 B07F 011A 03 05A1 01` | value = 100 − DoD (`READ_OFFLINE_DOD`) |
-| Grid protection (on request only) | Modbus `F7 03 B158 0011` and `F7 03 B169 0010` | `CustomSaftyParamEnum`, **never written** |
+| Grid protection (on request only) | five Modbus blocks, see below | `CustomSaftyParamEnum` |
 
 ### Settings block `0189` (byte offsets)
 
@@ -118,13 +118,14 @@ Each group is 8 bytes: `start_h start_m end_h end_m power(signed int16) enabled 
 current + DoD), but for this model that section is hidden (`ll_battery_content` = `gone`): the
 path actually used is the one above.
 
-## What the portal NEVER writes
+## What the portal never writes
 
-Safety country (`0301`, `023A`, `033C`), voltage and frequency thresholds and trip times,
-connection parameters, anti-islanding, P(f)/Q(U)/cosφ curves (registers `0x0001`, `0x0100`,
-`0x0579`–`0x0594`, `0x7150`–`0x7154`, Modbus `0xB158`–`0xB2A0`…). In `app/transport.py`
-writes are restricted to an explicit allowlist of commands and registers: any other write
-frame is blocked before it is sent, and the tests check this.
+Standard index and country parameter lists (`023A`, `033C`), trip times, curve time constants,
+anti-islanding and other registers outside the allowlist (`0x0001`, `0x0100`, `0x0579`–`0x0594`,
+`0x7150`–`0x7154`, the `F7 10 B2xx` write-multiple block…). In `app/transport.py` writes are
+restricted to an explicit allowlist of commands and registers: any other write frame is blocked
+before it is sent, and the tests check this. Protection thresholds (Modbus `F7 06`) and the safety
+country (`0301`) are on the allowlist but only reachable after the unlock dialogs described below.
 
 ## Shown read-only on purpose
 
