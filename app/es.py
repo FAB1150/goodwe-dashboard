@@ -21,7 +21,7 @@ WORK_MODES = {
 # Work modes the portal is allowed to set (off-grid deliberately excluded)
 WRITABLE_WORK_MODES = (0, 2, 3)
 
-SAFETY_COUNTRIES = {0: "IT-CEI 0-21", 67: "IT-CEI 0-16"}
+from .safety_countries import SAFETY_COUNTRIES  # noqa: E402
 
 WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]  # bit 0 = Sunday
 

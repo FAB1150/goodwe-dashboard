@@ -160,3 +160,32 @@ def reread_value(reg: int, blocks: dict[str, bytes]) -> Any:
     if raw is None:
         return None
     return _display(kind, _decode(kind, gain, signed, raw), unit)
+
+
+COUNTRY_PHRASE = "CHANGE SAFETY COUNTRY"
+
+
+def plan_safety_country(current: int | None, code: int) -> WritePlan:
+    """Command 0x0301 01 <code> (source C0), as SolarGo's setInventerSaftyCountry.
+
+    SolarGo on ARM >= 11 follows it with a "standard index" (0x023A) and a list of extra
+    parameters taken from its country table; the portal sends only the country code, so the
+    inverter loads that country's built-in defaults.
+    """
+    from .safety_countries import SAFETY_COUNTRIES
+
+    if code not in SAFETY_COUNTRIES:
+        raise ValueError(f"unknown safety country code {code}")
+    name = SAFETY_COUNTRIES[code]
+    return WritePlan(
+        setting="safety_country",
+        label="[SAFETY] Safety country",
+        before=f"{SAFETY_COUNTRIES.get(current, 'code ' + str(current))} (code {current})" if current is not None else None,
+        after=f"{name} (code {code})",
+        steps=[WriteStep(f"safety country = {name} (code {code})", p.classic_command(0x01, bytes([code])))],
+        verify=["device_info"],
+        warning="This replaces the WHOLE set of grid protection settings with the defaults of the selected "
+                "country. A wrong country makes the installation illegal to operate and can be dangerous. "
+                "SolarGo on this firmware also writes extra country-specific parameters that the portal does "
+                "not send: after the change, check every protection value (or redo the change from SolarGo).",
+    )

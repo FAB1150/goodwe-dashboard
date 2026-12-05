@@ -46,6 +46,7 @@ ALLOWED_CLASSIC_WRITES: dict[int, str] = {
     0x37: "battery activation",
     0x5B: "backup detection mode",
     0x5E: "clear backup overload history",
+    0x01: "safety country (only built behind the double unlock, see safety.plan_safety_country)",
 }
 # Registers writable with 0x0239 (source B0): (start, end inclusive, description)
 ALLOWED_REGISTER_RANGES: list[tuple[int, int, str]] = [

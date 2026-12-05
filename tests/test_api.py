@@ -207,9 +207,10 @@ async def test_advanced_switches_write_and_reread(tmp_path, monkeypatch):
         plan = (await client.post("/api/prepare", json={"setting": "overload_reset"})).json()
         r = (await client.post("/api/execute", json={"id": plan["id"], "dry_run": False})).json()
         assert r["outcome"] == "ok"
-        for blocked in ("power_factor", "safety_country"):
-            r = await client.post("/api/prepare", json={"setting": blocked, "value": 1})
-            assert r.status_code == 400
+        r = await client.post("/api/prepare", json={"setting": "power_factor", "value": 1})
+        assert r.status_code == 400
+        r = await client.post("/api/prepare", json={"setting": "safety_country", "value": 1})
+        assert r.status_code == 403  # locked without the unlock + confirmation phrases
     finally:
         await client.aclose()
         transport.close()
@@ -260,6 +261,25 @@ async def test_safety_read_and_locked_write(tmp_path, monkeypatch):
         r = await client.post("/api/prepare", json={"setting": "safety:B159", "value": 1,
                                                     "unlock": "I UNDERSTAND"})
         assert r.status_code == 400
+    finally:
+        await client.aclose()
+        transport.close()
+
+
+@pytest.mark.anyio
+async def test_safety_country_double_gate(tmp_path, monkeypatch):
+    main, client, fake, transport = await _setup(tmp_path, monkeypatch, writes=True)
+    try:
+        await client.post("/api/read")
+        body = {"setting": "safety_country", "value": 67}
+        assert (await client.post("/api/prepare", json=body)).status_code == 403
+        assert (await client.post("/api/prepare", json={**body, "unlock": "I UNDERSTAND"})).status_code == 403
+        plan = (await client.post("/api/prepare", json={**body, "unlock": "I UNDERSTAND",
+                                                        "confirm": "CHANGE SAFETY COUNTRY"})).json()
+        assert plan["frames"][0]["request_hex"].startswith("AA 55 C0 7F 03 01 01 43")
+        r = (await client.post("/api/execute", json={"id": plan["id"], "dry_run": False})).json()
+        assert r["outcome"] == "ok" and r["reread"] == "IT-CEI 0-16 (code 67)"
+        assert len((await client.get("/api/safety-countries")).json()["countries"]) > 100
     finally:
         await client.aclose()
         transport.close()

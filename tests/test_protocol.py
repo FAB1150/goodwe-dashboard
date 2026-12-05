@@ -179,7 +179,6 @@ def test_dod_warning_when_soc_protection_off():
         p.write_registers(0x7150, (1).to_bytes(2, "big")),  # active anti-islanding
         p.write_registers(0x0700, bytes(4)),  # beyond the allowed register
         p.Aa55Request(p.SRC_REGISTER, 0x02, 0x3A, bytes([3, 0])),  # safety country (0x023A)
-        p.classic_command(0x01, bytes([0])),  # safety country (0x0301)
         p.classic_command(0x3C, bytes([0])),  # AU safety
         p.Aa55Request(p.SRC_REGISTER, 0x03, 0x59, bytes([0])),  # right command, wrong source
     ],
@@ -341,3 +340,14 @@ def test_every_safety_param_has_specific_help():
     assert not by[0xB18C][7] and not by[0xB1BB][7]  # bit fields stay read-only
     with pytest.raises(WriteNotAllowed):
         ensure_write_allowed(p.ModbusWriteRequest(0xB18C, 1))
+
+
+def test_safety_country_plan():
+    from app import safety
+    plan = safety.plan_safety_country(0, 67)
+    req = plan.steps[0].request
+    assert req.to_bytes()[:8] == bytes.fromhex("aa55c07f03010143")
+    assert "IT-CEI 0-16" in plan.after and plan.warning
+    ensure_write_allowed(req)
+    with pytest.raises(ValueError):
+        safety.plan_safety_country(0, 5000)

@@ -174,5 +174,5 @@ h2 .help { margin-left: .35rem; }
 .danger-switch input:checked + span, .danger-switch span { color: var(--err-text); }
 .danger-badge { background: var(--err-bg); color: var(--err-text); border-color: transparent; font-weight: 700; }
 .danger-note { border-left: 3px solid var(--err-text); }
-#unlock-dlg input[type=text] { width: 100%; margin: .5rem 0; padding: .5rem; }
+#unlock-dlg input[type=text], #country-dlg input[type=text] { width: 100%; margin: .5rem 0; padding: .5rem; }
 @media (max-width: 760px) { .cols2 { grid-template-columns: 1fr; } }
